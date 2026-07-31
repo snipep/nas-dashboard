@@ -62,4 +62,11 @@ describe('permissionModel', () => {
     const visible = getVisibleRootEntries(db, user, ['CatCourse', 'Vishdocs', 'images', 'template', 'dump']);
     expect(visible).toEqual(['CatCourse']);
   });
+
+  test('a more specific grant at a deeper path overrides a broader grant, even read overriding write', () => {
+    grantPermission(db, { userId: user.id, folderPath: 'CatCourse', access: 'write' });
+    grantPermission(db, { userId: user.id, folderPath: 'CatCourse/Solutions', access: 'read' });
+    expect(checkAccess(db, user, 'CatCourse/Solutions/answer-key.pdf')).toBe('read');
+    expect(checkAccess(db, user, 'CatCourse/OtherLecture/notes.pdf')).toBe('write');
+  });
 });

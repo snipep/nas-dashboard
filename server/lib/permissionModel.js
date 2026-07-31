@@ -26,16 +26,28 @@ function checkAccess(db, user, relativePath) {
   const normalizedPath = normalizeFolderPath(relativePath);
   const grants = listPermissions(db, user.id);
 
-  let best = null;
+  let bestAccess = null;
+  let bestDepth = -1;
+
   for (const grant of grants) {
     const grantPath = grant.folder_path;
     const isMatch = normalizedPath === grantPath || normalizedPath.startsWith(`${grantPath}/`);
     if (!isMatch) continue;
-    if (best !== 'write') {
-      best = grant.access;
+
+    const grantDepth = grantPath.length;
+
+    // If this grant is deeper than the current best, it replaces the best entirely
+    if (grantDepth > bestDepth) {
+      bestDepth = grantDepth;
+      bestAccess = grant.access;
+    }
+    // If this grant is at the same depth as the current best, prefer 'write' over 'read'
+    else if (grantDepth === bestDepth && grant.access === 'write' && bestAccess === 'read') {
+      bestAccess = 'write';
     }
   }
-  return best;
+
+  return bestAccess;
 }
 
 function getVisibleRootEntries(db, user, allRootEntryNames) {
