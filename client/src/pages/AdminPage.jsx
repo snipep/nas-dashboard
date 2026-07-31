@@ -34,8 +34,13 @@ export default function AdminPage() {
   }
 
   async function handleDeleteUser(id) {
-    await apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
-    loadUsers();
+    setError(null);
+    try {
+      await apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+      loadUsers();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function handleGrant(e) {
@@ -53,8 +58,13 @@ export default function AdminPage() {
   }
 
   async function handleRevoke(userId, permissionId) {
-    await apiFetch(`/admin/permissions/${permissionId}`, { method: 'DELETE' });
-    loadPermissions(userId);
+    setError(null);
+    try {
+      await apiFetch(`/admin/permissions/${permissionId}`, { method: 'DELETE' });
+      loadPermissions(userId);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
