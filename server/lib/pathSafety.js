@@ -3,6 +3,26 @@ const fs = require('fs');
 
 class PathTraversalError extends Error {}
 
+function assertNoSymlinkComponents(rootDir, resolvedPath, relative) {
+  const resolvedRoot = path.resolve(rootDir);
+  const segments = relative.split(path.sep).filter(Boolean);
+
+  let current = resolvedRoot;
+  for (const segment of segments) {
+    current = path.join(current, segment);
+    let lst;
+    try {
+      lst = fs.lstatSync(current);
+    } catch (err) {
+      if (err.code === 'ENOENT') break; // rest of the path doesn't exist yet - nothing left to check
+      throw err;
+    }
+    if (lst.isSymbolicLink()) {
+      throw new PathTraversalError(`Path contains a symlink: ${relative}`);
+    }
+  }
+}
+
 function resolveSafePath(rootDir, relativePath) {
   const resolvedRoot = path.resolve(rootDir);
   const resolved = path.resolve(resolvedRoot, relativePath || '');
@@ -14,31 +34,8 @@ function resolveSafePath(rootDir, relativePath) {
     throw new PathTraversalError(`Path escapes root: ${relativePath}`);
   }
 
-  // Symlink resolution check: ensure the real path (following symlinks) is still contained
-  const realRoot = fs.realpathSync(resolvedRoot);
-
-  // Find the nearest existing ancestor of the resolved path
-  let checkPath = resolved;
-  let nonExistentTrail = [];
-
-  while (!fs.existsSync(checkPath) && checkPath !== path.dirname(checkPath)) {
-    nonExistentTrail.unshift(path.basename(checkPath));
-    checkPath = path.dirname(checkPath);
-  }
-
-  // Resolve the existing ancestor with symlinks followed
-  let realPath = fs.realpathSync(checkPath);
-
-  // Rejoin the non-existent trailing segments
-  for (const segment of nonExistentTrail) {
-    realPath = path.join(realPath, segment);
-  }
-
-  // Check that the real path is contained within the real root
-  const realRelative = path.relative(realRoot, realPath);
-  if (realRelative === '..' || realRelative.startsWith('..' + path.sep) || path.isAbsolute(realRelative)) {
-    throw new PathTraversalError(`Path escapes root (via symlinks): ${relativePath}`);
-  }
+  // Symlink check: reject any path containing symlink components
+  assertNoSymlinkComponents(resolvedRoot, resolved, relative);
 
   return resolved;
 }

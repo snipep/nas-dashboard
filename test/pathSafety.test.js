@@ -60,24 +60,31 @@ describe('resolveSafePath', () => {
     }
   });
 
-  test('allows symlink inside root pointing to another directory inside root', () => {
+  test('throws when symlink exists inside root (regardless of target)', () => {
     // Create another directory inside root
     const targetDir = path.join(root, 'target');
     fs.mkdirSync(targetDir);
 
-    // Create a symlink inside root pointing to target
+    // Create a symlink inside root pointing to target (which is inside root)
     const symlinkPath = path.join(root, 'link');
     fs.symlinkSync(targetDir, symlinkPath, 'dir');
 
-    // Should allow access through the symlink since target is inside root
-    // Returns the lexically-resolved path (with symlink in it), not the real path
-    const resolved = resolveSafePath(root, 'link/somefile');
-    expect(resolved).toBe(path.join(root, 'link', 'somefile'));
+    // Should still throw - we reject all symlinks as a conservative policy
+    expect(() => resolveSafePath(root, 'link/somefile')).toThrow(PathTraversalError);
   });
 
   test('allows path targeting non-existent file in existing directory', () => {
     // Path to a file that doesn't exist yet (but parent dir does)
     const resolved = resolveSafePath(root, 'CatCourse/newfile.txt');
     expect(resolved).toBe(path.join(root, 'CatCourse', 'newfile.txt'));
+  });
+
+  test('throws on dangling symlink inside root', () => {
+    // Create a symlink whose target does not exist
+    const symlinkPath = path.join(root, 'dangling');
+    fs.symlinkSync('/nonexistent/target/path', symlinkPath);
+
+    // Should throw even though the target doesn't exist - the symlink itself is the problem
+    expect(() => resolveSafePath(root, 'dangling/file')).toThrow(PathTraversalError);
   });
 });
