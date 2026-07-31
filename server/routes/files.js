@@ -23,21 +23,27 @@ function createFilesRouter(db, config) {
     try {
       const requestedPath = req.query.path || '';
       const absolutePath = resolveSafePath(config.rootDir, requestedPath);
+      const relativePath = path.relative(path.resolve(config.rootDir), absolutePath);
 
-      if (requestedPath === '' && req.user.role !== 'admin') {
+      if (relativePath === '' && req.user.role !== 'admin') {
         const allNames = fs.readdirSync(absolutePath);
         const visibleNames = getVisibleRootEntries(db, req.user, allNames);
         const entries = visibleNames.map((name) => statEntry(absolutePath, name));
-        return res.json({ path: requestedPath, entries });
+        return res.json({ path: relativePath, entries });
       }
 
-      if (requestedPath !== '' && checkAccess(db, req.user, requestedPath) === null) {
+      if (relativePath !== '' && checkAccess(db, req.user, relativePath) === null) {
         return res.status(404).json({ error: 'Not found' });
+      }
+
+      const stat = fs.statSync(absolutePath);
+      if (!stat.isDirectory()) {
+        return res.status(400).json({ error: 'Not a directory' });
       }
 
       const names = fs.readdirSync(absolutePath);
       const entries = names.map((name) => statEntry(absolutePath, name));
-      res.json({ path: requestedPath, entries });
+      res.json({ path: relativePath, entries });
     } catch (err) {
       if (err instanceof PathTraversalError) {
         return res.status(400).json({ error: 'Invalid path' });

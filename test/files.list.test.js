@@ -66,4 +66,15 @@ describe('GET /api/files/list', () => {
     const names = res.body.entries.map((e) => e.name).sort();
     expect(names).toEqual(['CatCourse', 'Vishdocs', 'images']);
   });
+
+  test('dot-segment path confusion cannot bypass permission check', async () => {
+    fs.writeFileSync(path.join(root, 'Vishdocs', 'secret.txt'), 'private');
+    const res = await agent.get('/api/files/list').query({ path: 'CatCourse/../Vishdocs' });
+    expect(res.status).toBe(404);
+  });
+
+  test('requesting /list on a file (not a directory) returns 400', async () => {
+    const res = await agent.get('/api/files/list').query({ path: 'CatCourse/syllabus.pdf' });
+    expect(res.status).toBe(400);
+  });
 });
