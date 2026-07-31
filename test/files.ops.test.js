@@ -17,7 +17,7 @@ describe('file operations', () => {
     fs.writeFileSync(path.join(root, 'CatCourse', 'old.txt'), 'content');
 
     db = initDb(':memory:');
-    const user = createUser(db, { username: 'student', password: 'pw', role: 'user' });
+    const user = await createUser(db, { username: 'student', password: 'pw', role: 'user' });
     grantPermission(db, { userId: user.id, folderPath: 'CatCourse', access: 'write' });
     grantPermission(db, { userId: user.id, folderPath: 'Vishdocs', access: 'read' });
 
@@ -108,6 +108,12 @@ describe('file operations', () => {
       .send({ from: 'CatCourse/../Vishdocs/private2.txt', to: 'CatCourse/moved.txt' });
     expect(res.status).toBe(403);
     expect(fs.existsSync(path.join(root, 'Vishdocs', 'private2.txt'))).toBe(true);
+  });
+
+  test('move refuses the root directory as a destination', async () => {
+    const res = await agent.post('/api/files/move').send({ from: 'CatCourse/old.txt', to: '.' });
+    expect(res.status).toBe(400);
+    expect(fs.existsSync(path.join(root, 'CatCourse', 'old.txt'))).toBe(true);
   });
 
   test('delete refuses to operate on the root directory itself', async () => {

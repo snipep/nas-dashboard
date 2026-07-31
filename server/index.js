@@ -13,18 +13,20 @@ function startServer(app, config) {
   return server;
 }
 
+async function main() {
+  const config = loadConfig();
+  logger.info(`Starting with ROOT_DIR=${config.rootDir}, PORT=${config.port}, HOST=${config.host}`);
+  const db = initDb(config.dbPath);
+  await bootstrapAdmin(db, config, logger);
+  const app = createApp(config, db);
+  startServer(app, config);
+}
+
 if (require.main === module) {
-  try {
-    const config = loadConfig();
-    logger.info(`Starting with ROOT_DIR=${config.rootDir}, PORT=${config.port}, HOST=${config.host}`);
-    const db = initDb(config.dbPath);
-    bootstrapAdmin(db, config, logger);
-    const app = createApp(config, db);
-    startServer(app, config);
-  } catch (error) {
+  main().catch((error) => {
     logger.error(`Failed to start server: ${error.message}`);
     process.exit(1);
-  }
+  });
 }
 
 module.exports = { startServer };

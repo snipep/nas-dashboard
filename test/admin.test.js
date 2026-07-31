@@ -8,8 +8,8 @@ describe('admin routes', () => {
 
   beforeEach(async () => {
     db = initDb(':memory:');
-    createUser(db, { username: 'admin', password: 'pw', role: 'admin' });
-    createUser(db, { username: 'student', password: 'pw', role: 'user' });
+    await createUser(db, { username: 'admin', password: 'pw', role: 'admin' });
+    await createUser(db, { username: 'student', password: 'pw', role: 'user' });
 
     app = createApp({ sessionSecret: 'test-secret', dbPath: ':memory:' }, db);
 

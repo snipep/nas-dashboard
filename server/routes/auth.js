@@ -5,14 +5,21 @@ const { requireAuth, loadUser } = require('../middleware/auth');
 function createAuthRouter(db) {
   const router = express.Router();
 
-  router.post('/login', (req, res) => {
-    const { username, password } = req.body || {};
-    const user = username ? findByUsername(db, username) : null;
-    if (!user || !verifyPassword(user, password || '')) {
-      return res.status(401).json({ error: 'Invalid username or password' });
+  router.post('/login', async (req, res, next) => {
+    try {
+      const { username, password } = req.body || {};
+      const user = username ? findByUsername(db, username) : null;
+      if (!user || !(await verifyPassword(user, password || ''))) {
+        // Never log the submitted password, only who tried.
+        req.log.warn({ username: username || null }, 'Login failed');
+        return res.status(401).json({ error: 'Invalid username or password' });
+      }
+      req.session.userId = user.id;
+      req.log.info({ userId: user.id, username: user.username }, 'Login succeeded');
+      res.json({ id: user.id, username: user.username, role: user.role });
+    } catch (err) {
+      next(err);
     }
-    req.session.userId = user.id;
-    res.json({ id: user.id, username: user.username, role: user.role });
   });
 
   router.post('/logout', (req, res) => {

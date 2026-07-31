@@ -11,13 +11,13 @@ function createAdminRouter(db) {
     res.json(listUsers(db));
   });
 
-  router.post('/users', (req, res, next) => {
+  router.post('/users', async (req, res, next) => {
     try {
       const { username, password, role } = req.body || {};
       if (!username || !password || !['admin', 'user'].includes(role)) {
         return res.status(400).json({ error: 'username, password, and a valid role are required' });
       }
-      const user = createUser(db, { username, password, role });
+      const user = await createUser(db, { username, password, role });
       res.status(201).json(user);
     } catch (err) {
       if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {

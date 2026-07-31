@@ -79,6 +79,13 @@ describe('resolveSafePath', () => {
     expect(resolved).toBe(path.join(root, 'CatCourse', 'newfile.txt'));
   });
 
+  test('throws PathTraversalError (not TypeError) on a non-string path', () => {
+    // Express turns `?path=a&path=b` into an array; path.resolve would throw a
+    // raw TypeError that no caller catches.
+    expect(() => resolveSafePath(root, ['CatCourse', 'Vishdocs'])).toThrow(PathTraversalError);
+    expect(() => resolveSafePath(root, { toString: () => 'CatCourse' })).toThrow(PathTraversalError);
+  });
+
   test('throws on dangling symlink inside root', () => {
     // Create a symlink whose target does not exist
     const symlinkPath = path.join(root, 'dangling');

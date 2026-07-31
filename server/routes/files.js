@@ -7,48 +7,79 @@ const { resolveSafePath, PathTraversalError } = require('../lib/pathSafety');
 const { checkAccess, getVisibleRootEntries } = require('../lib/permissionModel');
 const { streamFile } = require('../lib/streaming');
 
-function statEntry(dirAbsolutePath, name) {
-  const stat = fs.statSync(path.join(dirAbsolutePath, name));
-  return {
-    name,
-    type: stat.isDirectory() ? 'directory' : 'file',
-    size: stat.size,
-    mtime: stat.mtime.toISOString(),
-  };
+// A single unreadable entry (dangling symlink, file deleted between readdir and
+// stat, EACCES) must never take down the whole listing, so failures degrade to
+// a sentinel entry instead of propagating.
+async function statEntry(dirAbsolutePath, name) {
+  try {
+    const stat = await fs.promises.stat(path.join(dirAbsolutePath, name));
+    return {
+      name,
+      type: stat.isDirectory() ? 'directory' : 'file',
+      size: stat.size,
+      mtime: stat.mtime.toISOString(),
+    };
+  } catch {
+    return { name, type: 'unknown', size: 0, mtime: null };
+  }
+}
+
+function statEntries(dirAbsolutePath, names) {
+  return Promise.all(names.map((name) => statEntry(dirAbsolutePath, name)));
 }
 
 function createFilesRouter(db, config) {
   const router = express.Router();
   router.use(requireAuth, loadUser(db));
 
-  router.get('/list', (req, res, next) => {
+  // `req.log` is the per-request child logger attached by pino-http, so audit
+  // lines inherit the request context (id, method, url) for free.
+  function auditDenied(req, relativePath) {
+    req.log.warn(
+      { userId: req.user && req.user.id, username: req.user && req.user.username, path: relativePath },
+      'Permission denied'
+    );
+  }
+
+  function auditWrite(req, operation, details) {
+    req.log.info(
+      { userId: req.user.id, username: req.user.username, operation, ...details },
+      `File operation: ${operation}`
+    );
+  }
+
+  router.get('/list', async (req, res, next) => {
     try {
       const requestedPath = req.query.path || '';
       const absolutePath = resolveSafePath(config.rootDir, requestedPath);
       const relativePath = path.relative(path.resolve(config.rootDir), absolutePath);
 
       if (relativePath === '' && req.user.role !== 'admin') {
-        const allNames = fs.readdirSync(absolutePath);
+        const allNames = await fs.promises.readdir(absolutePath);
         const visibleNames = getVisibleRootEntries(db, req.user, allNames);
-        const entries = visibleNames.map((name) => statEntry(absolutePath, name));
+        const entries = await statEntries(absolutePath, visibleNames);
         return res.json({ path: relativePath, entries });
       }
 
       if (relativePath !== '' && checkAccess(db, req.user, relativePath) === null) {
+        auditDenied(req, relativePath);
         return res.status(404).json({ error: 'Not found' });
       }
 
-      const stat = fs.statSync(absolutePath);
+      const stat = await fs.promises.stat(absolutePath);
       if (!stat.isDirectory()) {
         return res.status(400).json({ error: 'Not a directory' });
       }
 
-      const names = fs.readdirSync(absolutePath);
-      const entries = names.map((name) => statEntry(absolutePath, name));
+      const names = await fs.promises.readdir(absolutePath);
+      const entries = await statEntries(absolutePath, names);
       res.json({ path: relativePath, entries });
     } catch (err) {
       if (err instanceof PathTraversalError) {
         return res.status(400).json({ error: 'Invalid path' });
+      }
+      if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
+        return res.status(404).json({ error: 'Not found' });
       }
       next(err);
     }
@@ -61,12 +92,18 @@ function createFilesRouter(db, config) {
       const relativePath = path.relative(path.resolve(config.rootDir), absolutePath);
       const access = checkAccess(db, req.user, relativePath);
       if (access === null) {
+        auditDenied(req, relativePath);
         return res.status(404).json({ error: 'Not found' });
       }
       streamFile(req, res, absolutePath, { forceDownload });
     } catch (err) {
       if (err instanceof PathTraversalError) {
         return res.status(400).json({ error: 'Invalid path' });
+      }
+      // A grant can cover a path that no longer exists on disk (typo, stale
+      // listing, concurrent delete) - that's a 404, not a server error.
+      if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
+        return res.status(404).json({ error: 'Not found' });
       }
       next(err);
     }
@@ -76,6 +113,7 @@ function createFilesRouter(db, config) {
   router.get('/download', (req, res, next) => serveFile(req, res, next, { forceDownload: true }));
 
   const upload = multer({
+    limits: { fileSize: config.maxUploadSizeBytes },
     storage: multer.diskStorage({
       destination: (req, file, cb) => {
         try {
@@ -83,6 +121,7 @@ function createFilesRouter(db, config) {
           const absoluteDir = resolveSafePath(config.rootDir, targetDir);
           const relativeDir = path.relative(path.resolve(config.rootDir), absoluteDir);
           if (checkAccess(db, req.user, relativeDir) !== 'write') {
+            auditDenied(req, relativeDir);
             return cb(new Error('Forbidden'));
           }
           cb(null, absoluteDir);
@@ -106,6 +145,9 @@ function createFilesRouter(db, config) {
         if (err instanceof PathTraversalError) {
           return res.status(400).json({ error: 'Invalid path' });
         }
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(413).json({ error: 'File exceeds maximum upload size' });
+        }
         if (err.message === 'Forbidden') {
           return res.status(403).json({ error: 'Write access required' });
         }
@@ -117,12 +159,17 @@ function createFilesRouter(db, config) {
       if (!req.file) {
         return res.status(400).json({ error: 'No file uploaded' });
       }
+      auditWrite(req, 'upload', {
+        path: path.join(req.query.path || '', req.file.filename),
+        size: req.file.size,
+      });
       res.json({ ok: true, name: req.file.filename, size: req.file.size });
     });
   });
 
   function requireWrite(req, res, relativePath) {
     if (checkAccess(db, req.user, relativePath) !== 'write') {
+      auditDenied(req, relativePath);
       res.status(403).json({ error: 'Write access required' });
       return false;
     }
@@ -142,6 +189,7 @@ function createFilesRouter(db, config) {
       const { absolutePath, relativePath } = resolveRelative(targetPath);
       if (!requireWrite(req, res, relativePath)) return;
       fs.mkdirSync(absolutePath, { recursive: false });
+      auditWrite(req, 'mkdir', { path: relativePath });
       res.json({ ok: true });
     } catch (err) {
       if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
@@ -164,6 +212,7 @@ function createFilesRouter(db, config) {
       if (!requireWrite(req, res, relativeOld)) return;
       const absoluteNew = path.join(path.dirname(absoluteOld), safeNewName);
       fs.renameSync(absoluteOld, absoluteNew);
+      auditWrite(req, 'rename', { path: relativeOld, newName: safeNewName });
       res.json({ ok: true });
     } catch (err) {
       if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
@@ -180,11 +229,16 @@ function createFilesRouter(db, config) {
       if (relativeFrom === '') {
         return res.status(400).json({ error: 'Cannot operate on the root directory' });
       }
+      if (relativeTo === '') {
+        return res.status(400).json({ error: 'Cannot operate on the root directory' });
+      }
       if (!requireWrite(req, res, relativeFrom)) return;
       if (checkAccess(db, req.user, relativeTo) !== 'write') {
+        auditDenied(req, relativeTo);
         return res.status(403).json({ error: 'Write access required on destination' });
       }
       fs.renameSync(absoluteFrom, absoluteTo);
+      auditWrite(req, 'move', { from: relativeFrom, to: relativeTo });
       res.json({ ok: true });
     } catch (err) {
       if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
@@ -202,6 +256,7 @@ function createFilesRouter(db, config) {
       }
       if (!requireWrite(req, res, relativePath)) return;
       fs.rmSync(absolutePath, { recursive: true, force: false });
+      auditWrite(req, 'delete', { path: relativePath });
       res.json({ ok: true });
     } catch (err) {
       if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });

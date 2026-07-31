@@ -6,8 +6,15 @@ function loadConfig() {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
 
+  // Defaults to 10 GB: the primary use case is uploading large video files,
+  // but an unbounded limit lets any write-granted user fill ROOT_DIR (the whole
+  // NAS pool, shared with other workloads) in a single request.
+  const maxUploadSizeMb = parseInt(process.env.MAX_UPLOAD_SIZE_MB, 10) || 10240;
+
   return {
     port: parseInt(process.env.PORT, 10) || 3000,
+    maxUploadSizeMb,
+    maxUploadSizeBytes: maxUploadSizeMb * 1024 * 1024,
     host: process.env.HOST || '0.0.0.0',
     rootDir: process.env.ROOT_DIR,
     sessionSecret: process.env.SESSION_SECRET,

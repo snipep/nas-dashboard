@@ -1,7 +1,11 @@
 const bcrypt = require('bcrypt');
 
-function createUser(db, { username, password, role }) {
-  const passwordHash = bcrypt.hashSync(password, 10);
+// bcrypt hashing/comparison costs ~70-80ms of pure CPU. The sync variants block
+// the single Node thread, which stalls every in-flight video stream served by
+// the same process, so both go through the promise API (work happens on the
+// libuv threadpool).
+async function createUser(db, { username, password, role }) {
+  const passwordHash = await bcrypt.hash(password, 10);
   const info = db
     .prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)')
     .run(username, passwordHash, role);
@@ -29,7 +33,7 @@ function countUsers(db) {
 }
 
 function verifyPassword(user, plainPassword) {
-  return bcrypt.compareSync(plainPassword, user.password_hash);
+  return bcrypt.compare(plainPassword, user.password_hash);
 }
 
 module.exports = {

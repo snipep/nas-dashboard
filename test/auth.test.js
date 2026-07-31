@@ -6,9 +6,9 @@ const { createApp } = require('../server/app');
 describe('auth routes', () => {
   let db, app;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     db = initDb(':memory:');
-    createUser(db, { username: 'student', password: 'correcthorse', role: 'user' });
+    await createUser(db, { username: 'student', password: 'correcthorse', role: 'user' });
     app = createApp({ sessionSecret: 'test-secret', dbPath: ':memory:' }, db);
   });
 

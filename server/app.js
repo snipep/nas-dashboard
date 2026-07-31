@@ -11,7 +11,17 @@ const { createErrorHandler } = require('./middleware/errorHandler');
 
 function createApp(config, db, logger = defaultLogger) {
   const app = express();
-  app.use(pinoHttp({ logger, redact: ['req.headers.cookie', 'res.headers["set-cookie"]'] }));
+  app.use(
+    pinoHttp({
+      logger,
+      redact: ['req.headers.cookie', 'res.headers["set-cookie"]'],
+      // The spec requires the acting user on every request line. The session
+      // middleware runs after this one, so `req.session` is only populated by
+      // the time the response-completion log line is serialized - which is
+      // exactly when customProps is evaluated.
+      customProps: (req) => ({ userId: req.session && req.session.userId }),
+    })
+  );
   app.use(express.json());
 
   app.use(
@@ -31,6 +41,10 @@ function createApp(config, db, logger = defaultLogger) {
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/files', createFilesRouter(db, config));
   app.use('/api/admin', createAdminRouter(db));
+
+  // Unknown API routes must keep the app's JSON {error} convention rather than
+  // falling through to Express's default HTML 404 / the SPA index.html.
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   const clientDist = path.join(__dirname, '..', 'client', 'dist');
   app.use(express.static(clientDist));

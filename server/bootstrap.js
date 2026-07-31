@@ -1,6 +1,6 @@
 const { countUsers, createUser } = require('./models/users');
 
-function bootstrapAdmin(db, config, logger) {
+async function bootstrapAdmin(db, config, logger) {
   if (countUsers(db) > 0) {
     return;
   }
@@ -9,7 +9,11 @@ function bootstrapAdmin(db, config, logger) {
       'No users exist and ADMIN_USERNAME/ADMIN_PASSWORD are not set. Refusing to start with no way to log in.'
     );
   }
-  createUser(db, { username: config.adminUsername, password: config.adminPassword, role: 'admin' });
+  await createUser(db, {
+    username: config.adminUsername,
+    password: config.adminPassword,
+    role: 'admin',
+  });
   logger.info(`Bootstrapped admin user "${config.adminUsername}"`);
 }
 

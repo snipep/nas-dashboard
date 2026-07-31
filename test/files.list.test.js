@@ -18,9 +18,9 @@ describe('GET /api/files/list', () => {
     fs.writeFileSync(path.join(root, 'CatCourse', 'syllabus.pdf'), 'dummy');
 
     db = initDb(':memory:');
-    const user = createUser(db, { username: 'student', password: 'pw', role: 'user' });
+    const user = await createUser(db, { username: 'student', password: 'pw', role: 'user' });
     grantPermission(db, { userId: user.id, folderPath: 'CatCourse', access: 'read' });
-    createUser(db, { username: 'admin', password: 'pw', role: 'admin' });
+    await createUser(db, { username: 'admin', password: 'pw', role: 'admin' });
 
     const config = { rootDir: root, sessionSecret: 'test-secret', dbPath: ':memory:' };
     app = createApp(config, db);
@@ -76,5 +76,35 @@ describe('GET /api/files/list', () => {
   test('requesting /list on a file (not a directory) returns 400', async () => {
     const res = await agent.get('/api/files/list').query({ path: 'CatCourse/syllabus.pdf' });
     expect(res.status).toBe(400);
+  });
+
+  test('an unstattable entry (dangling symlink) degrades to type "unknown" instead of 500ing', async () => {
+    fs.symlinkSync('/nonexistent/target', path.join(root, 'CatCourse', 'broken.lnk'));
+
+    const res = await agent.get('/api/files/list').query({ path: 'CatCourse' });
+    expect(res.status).toBe(200);
+
+    const byName = Object.fromEntries(res.body.entries.map((e) => [e.name, e]));
+    expect(byName['broken.lnk']).toEqual({
+      name: 'broken.lnk',
+      type: 'unknown',
+      size: 0,
+      mtime: null,
+    });
+    // The healthy sibling must still be listed normally.
+    expect(byName['syllabus.pdf'].type).toBe('file');
+  });
+
+  test('a nonexistent directory returns 404 rather than 500', async () => {
+    const adminAgent = request.agent(app);
+    await adminAgent.post('/api/auth/login').send({ username: 'admin', password: 'pw' });
+    const res = await adminAgent.get('/api/files/list').query({ path: 'NoSuchFolder' });
+    expect(res.status).toBe(404);
+  });
+
+  test('a repeated path query param is rejected as an invalid path, not a 500', async () => {
+    const res = await agent.get('/api/files/list?path=CatCourse&path=Vishdocs');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Invalid path' });
   });
 });

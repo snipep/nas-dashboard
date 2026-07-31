@@ -24,6 +24,13 @@ function assertNoSymlinkComponents(rootDir, resolvedPath, relative) {
 }
 
 function resolveSafePath(rootDir, relativePath) {
+  // Express's query parser turns `?path=a&path=b` into an array, which
+  // path.resolve rejects with a raw TypeError. Callers only ever handle
+  // PathTraversalError, so normalize the failure mode here.
+  if (relativePath !== undefined && relativePath !== null && typeof relativePath !== 'string') {
+    throw new PathTraversalError('Invalid path');
+  }
+
   const resolvedRoot = path.resolve(rootDir);
   const resolved = path.resolve(resolvedRoot, relativePath || '');
   const relative = path.relative(resolvedRoot, resolved);

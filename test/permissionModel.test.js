@@ -11,10 +11,10 @@ const {
 describe('permissionModel', () => {
   let db, admin, user;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     db = initDb(':memory:');
-    admin = createUser(db, { username: 'admin', password: 'x', role: 'admin' });
-    user = createUser(db, { username: 'student', password: 'x', role: 'user' });
+    admin = await createUser(db, { username: 'admin', password: 'x', role: 'admin' });
+    user = await createUser(db, { username: 'student', password: 'x', role: 'user' });
   });
 
   afterEach(() => db.close());
