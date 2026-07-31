@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api/client';
 import Breadcrumbs from './Breadcrumbs';
 import MediaViewer, { detectMediaType } from './MediaViewer';
@@ -10,13 +10,26 @@ export default function FileBrowser() {
   const [error, setError] = useState(null);
   const [viewing, setViewing] = useState(null);
 
+  // Tracks the most recently requested path synchronously (updated on every
+  // render, before any async fetch can resolve). Used to guard against
+  // out-of-order /list responses clobbering the currently displayed path's
+  // entries (e.g. two rapid navigations, or an upload refresh racing a
+  // navigation away from the folder that was just uploaded to).
+  const pathRef = useRef(path);
+  pathRef.current = path;
+
   const loadEntries = useCallback((targetPath) => {
     apiFetch(`/files/list?path=${encodeURIComponent(targetPath)}`)
       .then((data) => {
+        if (pathRef.current !== targetPath) return;
         setEntries(data.entries);
         setError(null);
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => {
+        if (pathRef.current !== targetPath) return;
+        setError(err.message);
+        setEntries([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -40,7 +53,7 @@ export default function FileBrowser() {
   return (
     <div>
       <Breadcrumbs path={path} onNavigate={setPath} />
-      <UploadButton path={path} onUploaded={() => loadEntries(path)} />
+      <UploadButton path={path} onUploaded={() => loadEntries(path)} onError={setError} />
       {error && <p role="alert">{error}</p>}
       <ul>
         {entries.map((entry) => (
