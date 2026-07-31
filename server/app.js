@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const session = require('express-session');
 const pinoHttp = require('pino-http');
@@ -30,6 +31,12 @@ function createApp(config, db, logger = defaultLogger) {
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/files', createFilesRouter(db, config));
   app.use('/api/admin', createAdminRouter(db));
+
+  const clientDist = path.join(__dirname, '..', 'client', 'dist');
+  app.use(express.static(clientDist));
+  app.get(/^(?!\/api).*/, (req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
 
   app.use(createErrorHandler(logger));
 

@@ -1,0 +1,19 @@
+services:
+  nas-dashboard:
+    build: .
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      - PORT=${PORT:-3000}
+      - HOST=0.0.0.0
+      - ROOT_DIR=/data
+      - SESSION_SECRET=${SESSION_SECRET}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+    volumes:
+      - /mnt/pve/NAS_Drive:/data
+      - db-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  db-data:
