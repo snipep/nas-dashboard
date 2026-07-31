@@ -10,7 +10,7 @@ const { createErrorHandler } = require('./middleware/errorHandler');
 
 function createApp(config, db, logger = defaultLogger) {
   const app = express();
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, redact: ['req.headers.cookie', 'res.headers["set-cookie"]'] }));
   app.use(express.json());
 
   app.use(
