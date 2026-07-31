@@ -90,7 +90,13 @@ function createFilesRouter(db, config) {
           cb(err);
         }
       },
-      filename: (req, file, cb) => cb(null, file.originalname),
+      filename: (req, file, cb) => {
+        const safeName = path.basename(file.originalname);
+        if (!safeName || safeName === '.' || safeName === '..') {
+          return cb(new Error('Invalid filename'));
+        }
+        cb(null, safeName);
+      },
     }),
   });
 
@@ -102,6 +108,9 @@ function createFilesRouter(db, config) {
         }
         if (err.message === 'Forbidden') {
           return res.status(403).json({ error: 'Write access required' });
+        }
+        if (err.message === 'Invalid filename') {
+          return res.status(400).json({ error: 'Invalid filename' });
         }
         return next(err);
       }

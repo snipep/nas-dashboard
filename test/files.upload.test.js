@@ -66,4 +66,19 @@ describe('POST /api/files/upload', () => {
     expect(res.status).toBe(403);
     expect(fs.existsSync(path.join(root, 'Vishdocs', 'sneaky.txt'))).toBe(false);
   });
+
+  test('malicious filename cannot escape the target directory', async () => {
+    const res = await agent
+      .post('/api/files/upload')
+      .query({ path: 'CatCourse' })
+      .attach('file', Buffer.from('evil'), '../../evil.txt');
+    // path.basename('../../evil.txt') === 'evil.txt' -- a valid filename, so
+    // the sanitized upload succeeds (200), but it must land safely inside
+    // the write-granted destination, never at/above root.
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('evil.txt');
+    expect(fs.existsSync(path.join(root, 'CatCourse', 'evil.txt'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'evil.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(path.dirname(root), 'evil.txt'))).toBe(false);
+  });
 });
