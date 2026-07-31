@@ -53,4 +53,15 @@ describe('SQLiteSessionStore', () => {
       });
     });
   });
+
+  test('set() sweeps other expired rows even without being asked for them', (done) => {
+    store.set('sid-expired', { cookie: { maxAge: -1000 } }, () => {
+      store.set('sid-fresh', { cookie: { maxAge: 60000 } }, (err) => {
+        expect(err).toBeNull();
+        const row = db.prepare('SELECT * FROM sessions WHERE sid = ?').get('sid-expired');
+        expect(row).toBeUndefined();
+        done();
+      });
+    });
+  });
 });

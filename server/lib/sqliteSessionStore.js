@@ -29,6 +29,7 @@ class SQLiteSessionStore extends session.Store {
 
   set(sid, sessionData, callback) {
     try {
+      this.db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
       const maxAge = (sessionData.cookie && sessionData.cookie.maxAge) || 86400000;
       const expires = Date.now() + maxAge;
       this.db
