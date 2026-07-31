@@ -44,30 +44,30 @@ Docker-ready LXC on the host.
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
+┌─────────────────────────────────────────────--┐
 │              Express App (Node)               │
-│                                                 │
-│  ┌───────────┐  ┌────────────┐  ┌──────────┐ │
+│                                               │
+│  ┌───────────-┐  ┌────────────┐  ┌──────────┐ │
 │  │ Auth       │  │ Files API  │  │ Admin    │ │
 │  │ (session,  │  │ (browse,   │  │ API      │ │
 │  │  login)    │  │  stream,   │  │ (users,  │ │
 │  │            │  │  upload,   │  │  perms)  │ │
 │  │            │  │  ops)      │  │          │ │
 │  └─────┬──────┘  └─────┬──────┘  └────┬─────┘ │
-│        │                │               │       │
-│        └────────┬───────┴───────┬───────┘       │
-│                  ▼               ▼                │
-│         Permission middleware  SQLite (users,    │
-│         (checks role + folder   sessions,        │
-│          ACL on every request)  folder ACLs)     │
-│                  │                                 │
-│                  ▼                                 │
-│         fs streaming layer (Range-aware)          │
-│                  │                                 │
-│                  ▼                                 │
-│      Configurable root dir (env: ROOT_DIR)        │
-│      e.g. bind-mounted /mnt/pve/NAS_Drive         │
-└─────────────────────────────────────────────┘
+│        │               │              │       │
+│        └────────┬──────┴──────--─┬────┘       │
+│                  ▼               ▼            │
+│         Permission middleware  SQLite (users, │
+│         (checks role + folder   sessions,     │
+│          ACL on every request)  folder ACLs)  │
+│                  │                            │
+│                  ▼                            │
+│         fs streaming layer (Range-aware)      │
+│                  │                            │
+│                  ▼                            │
+│      Configurable root dir (env: ROOT_DIR)    │
+│      e.g. bind-mounted /mnt/pve/NAS_Drive     │
+└─────────────────────────────────────────────--┘
         Static React build served at "/"
 ```
 
