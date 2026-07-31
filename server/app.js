@@ -1,6 +1,7 @@
 const express = require('express');
 const session = require('express-session');
 const { createAuthRouter } = require('./routes/auth');
+const { createFilesRouter } = require('./routes/files');
 const { SQLiteSessionStore } = require('./lib/sqliteSessionStore');
 
 function createApp(config, db) {
@@ -22,6 +23,7 @@ function createApp(config, db) {
   });
 
   app.use('/api/auth', createAuthRouter(db));
+  app.use('/api/files', createFilesRouter(db, config));
 
   return app;
 }
