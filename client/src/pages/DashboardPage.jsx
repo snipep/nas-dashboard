@@ -1,3 +1,5 @@
+import FileBrowser from '../components/FileBrowser';
+
 export default function DashboardPage() {
-  return <div>Dashboard</div>;
+  return <FileBrowser />;
 }
