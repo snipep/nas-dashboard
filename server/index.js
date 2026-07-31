@@ -1,5 +1,7 @@
 const http = require('http');
 const { loadConfig } = require('./config');
+const { initDb } = require('./db');
+const { bootstrapAdmin } = require('./bootstrap');
 const { createApp } = require('./app');
 const logger = require('./logger');
 
@@ -15,7 +17,9 @@ if (require.main === module) {
   try {
     const config = loadConfig();
     logger.info(`Starting with ROOT_DIR=${config.rootDir}, PORT=${config.port}, HOST=${config.host}`);
-    const app = createApp(config, null);
+    const db = initDb(config.dbPath);
+    bootstrapAdmin(db, config, logger);
+    const app = createApp(config, db);
     startServer(app, config);
   } catch (error) {
     logger.error(`Failed to start server: ${error.message}`);
