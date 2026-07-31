@@ -121,6 +121,85 @@ function createFilesRouter(db, config) {
     });
   });
 
+  function requireWrite(req, res, relativePath) {
+    if (checkAccess(db, req.user, relativePath) !== 'write') {
+      res.status(403).json({ error: 'Write access required' });
+      return false;
+    }
+    return true;
+  }
+
+  function resolveRelative(requestedPath) {
+    const absolutePath = resolveSafePath(config.rootDir, requestedPath);
+    const relativePath = path.relative(path.resolve(config.rootDir), absolutePath);
+    return { absolutePath, relativePath };
+  }
+
+  router.post('/mkdir', (req, res, next) => {
+    try {
+      const { path: targetPath } = req.body || {};
+      if (!targetPath) return res.status(400).json({ error: 'path is required' });
+      const { absolutePath, relativePath } = resolveRelative(targetPath);
+      if (!requireWrite(req, res, relativePath)) return;
+      fs.mkdirSync(absolutePath, { recursive: false });
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
+      next(err);
+    }
+  });
+
+  router.post('/rename', (req, res, next) => {
+    try {
+      const { path: targetPath, newName } = req.body || {};
+      if (!targetPath || !newName) return res.status(400).json({ error: 'path and newName are required' });
+      const safeNewName = path.basename(newName);
+      if (!safeNewName || safeNewName === '.' || safeNewName === '..') {
+        return res.status(400).json({ error: 'Invalid newName' });
+      }
+      const { absolutePath: absoluteOld, relativePath: relativeOld } = resolveRelative(targetPath);
+      if (!requireWrite(req, res, relativeOld)) return;
+      const absoluteNew = path.join(path.dirname(absoluteOld), safeNewName);
+      fs.renameSync(absoluteOld, absoluteNew);
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
+      next(err);
+    }
+  });
+
+  router.post('/move', (req, res, next) => {
+    try {
+      const { from, to } = req.body || {};
+      if (!from || !to) return res.status(400).json({ error: 'from and to are required' });
+      const { absolutePath: absoluteFrom, relativePath: relativeFrom } = resolveRelative(from);
+      const { absolutePath: absoluteTo, relativePath: relativeTo } = resolveRelative(to);
+      if (!requireWrite(req, res, relativeFrom)) return;
+      if (checkAccess(db, req.user, relativeTo) !== 'write') {
+        return res.status(403).json({ error: 'Write access required on destination' });
+      }
+      fs.renameSync(absoluteFrom, absoluteTo);
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
+      next(err);
+    }
+  });
+
+  router.delete('/delete', (req, res, next) => {
+    try {
+      const { path: targetPath } = req.body || {};
+      if (!targetPath) return res.status(400).json({ error: 'path is required' });
+      const { absolutePath, relativePath } = resolveRelative(targetPath);
+      if (!requireWrite(req, res, relativePath)) return;
+      fs.rmSync(absolutePath, { recursive: true, force: false });
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof PathTraversalError) return res.status(400).json({ error: 'Invalid path' });
+      next(err);
+    }
+  });
+
   return router;
 }
 
