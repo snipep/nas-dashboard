@@ -1,12 +1,16 @@
 const express = require('express');
 const session = require('express-session');
+const pinoHttp = require('pino-http');
+const defaultLogger = require('./logger');
 const { createAuthRouter } = require('./routes/auth');
 const { createFilesRouter } = require('./routes/files');
 const { createAdminRouter } = require('./routes/admin');
 const { SQLiteSessionStore } = require('./lib/sqliteSessionStore');
+const { createErrorHandler } = require('./middleware/errorHandler');
 
-function createApp(config, db) {
+function createApp(config, db, logger = defaultLogger) {
   const app = express();
+  app.use(pinoHttp({ logger }));
   app.use(express.json());
 
   app.use(
@@ -26,6 +30,8 @@ function createApp(config, db) {
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/files', createFilesRouter(db, config));
   app.use('/api/admin', createAdminRouter(db));
+
+  app.use(createErrorHandler(logger));
 
   return app;
 }
