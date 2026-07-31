@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const multer = require('multer');
 const { requireAuth, loadUser } = require('../middleware/auth');
 const { resolveSafePath, PathTraversalError } = require('../lib/pathSafety');
 const { checkAccess, getVisibleRootEntries } = require('../lib/permissionModel');
@@ -73,6 +74,43 @@ function createFilesRouter(db, config) {
 
   router.get('/stream', (req, res, next) => serveFile(req, res, next, { forceDownload: false }));
   router.get('/download', (req, res, next) => serveFile(req, res, next, { forceDownload: true }));
+
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => {
+        try {
+          const targetDir = req.query.path || '';
+          const absoluteDir = resolveSafePath(config.rootDir, targetDir);
+          const relativeDir = path.relative(path.resolve(config.rootDir), absoluteDir);
+          if (checkAccess(db, req.user, relativeDir) !== 'write') {
+            return cb(new Error('Forbidden'));
+          }
+          cb(null, absoluteDir);
+        } catch (err) {
+          cb(err);
+        }
+      },
+      filename: (req, file, cb) => cb(null, file.originalname),
+    }),
+  });
+
+  router.post('/upload', (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (err) {
+        if (err instanceof PathTraversalError) {
+          return res.status(400).json({ error: 'Invalid path' });
+        }
+        if (err.message === 'Forbidden') {
+          return res.status(403).json({ error: 'Write access required' });
+        }
+        return next(err);
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+      res.json({ ok: true, name: req.file.filename, size: req.file.size });
+    });
+  });
 
   return router;
 }
