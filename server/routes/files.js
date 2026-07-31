@@ -158,6 +158,9 @@ function createFilesRouter(db, config) {
         return res.status(400).json({ error: 'Invalid newName' });
       }
       const { absolutePath: absoluteOld, relativePath: relativeOld } = resolveRelative(targetPath);
+      if (relativeOld === '') {
+        return res.status(400).json({ error: 'Cannot operate on the root directory' });
+      }
       if (!requireWrite(req, res, relativeOld)) return;
       const absoluteNew = path.join(path.dirname(absoluteOld), safeNewName);
       fs.renameSync(absoluteOld, absoluteNew);
@@ -174,6 +177,9 @@ function createFilesRouter(db, config) {
       if (!from || !to) return res.status(400).json({ error: 'from and to are required' });
       const { absolutePath: absoluteFrom, relativePath: relativeFrom } = resolveRelative(from);
       const { absolutePath: absoluteTo, relativePath: relativeTo } = resolveRelative(to);
+      if (relativeFrom === '') {
+        return res.status(400).json({ error: 'Cannot operate on the root directory' });
+      }
       if (!requireWrite(req, res, relativeFrom)) return;
       if (checkAccess(db, req.user, relativeTo) !== 'write') {
         return res.status(403).json({ error: 'Write access required on destination' });
@@ -191,6 +197,9 @@ function createFilesRouter(db, config) {
       const { path: targetPath } = req.body || {};
       if (!targetPath) return res.status(400).json({ error: 'path is required' });
       const { absolutePath, relativePath } = resolveRelative(targetPath);
+      if (relativePath === '') {
+        return res.status(400).json({ error: 'Cannot operate on the root directory' });
+      }
       if (!requireWrite(req, res, relativePath)) return;
       fs.rmSync(absolutePath, { recursive: true, force: false });
       res.json({ ok: true });

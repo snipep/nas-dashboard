@@ -91,4 +91,28 @@ describe('file operations', () => {
     expect(fs.existsSync(path.join(root, 'CatCourse', 'escaped.txt'))).toBe(true);
     expect(fs.existsSync(path.join(path.dirname(root), 'escaped.txt'))).toBe(false);
   });
+
+  test('rename dot-segment path confusion on source cannot bypass write-access check', async () => {
+    fs.writeFileSync(path.join(root, 'Vishdocs', 'private.txt'), 'keep');
+    const res = await agent
+      .post('/api/files/rename')
+      .send({ path: 'CatCourse/../Vishdocs/private.txt', newName: 'renamed.txt' });
+    expect(res.status).toBe(403);
+    expect(fs.existsSync(path.join(root, 'Vishdocs', 'private.txt'))).toBe(true);
+  });
+
+  test('move dot-segment path confusion on source cannot bypass write-access check', async () => {
+    fs.writeFileSync(path.join(root, 'Vishdocs', 'private2.txt'), 'keep');
+    const res = await agent
+      .post('/api/files/move')
+      .send({ from: 'CatCourse/../Vishdocs/private2.txt', to: 'CatCourse/moved.txt' });
+    expect(res.status).toBe(403);
+    expect(fs.existsSync(path.join(root, 'Vishdocs', 'private2.txt'))).toBe(true);
+  });
+
+  test('delete refuses to operate on the root directory itself', async () => {
+    const res = await agent.delete('/api/files/delete').send({ path: '.' });
+    expect(res.status).toBe(400);
+    expect(fs.existsSync(path.join(root, 'CatCourse'))).toBe(true);
+  });
 });
