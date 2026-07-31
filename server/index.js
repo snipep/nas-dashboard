@@ -12,10 +12,15 @@ function startServer(app, config) {
 }
 
 if (require.main === module) {
-  const config = loadConfig();
-  logger.info(`Starting with ROOT_DIR=${config.rootDir}, PORT=${config.port}, HOST=${config.host}`);
-  const app = createApp(config, null);
-  startServer(app, config);
+  try {
+    const config = loadConfig();
+    logger.info(`Starting with ROOT_DIR=${config.rootDir}, PORT=${config.port}, HOST=${config.host}`);
+    const app = createApp(config, null);
+    startServer(app, config);
+  } catch (error) {
+    logger.error(`Failed to start server: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 module.exports = { startServer };
