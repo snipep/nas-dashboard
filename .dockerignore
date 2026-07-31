@@ -1,0 +1,12 @@
+# Host-installed dependencies must never reach the build context: the client
+# stage runs `npm ci` and then `COPY client/ ./`, so a host node_modules would
+# merge platform-specific native packages (@esbuild/darwin-arm64) on top of the
+# container's own (@esbuild/linux-*).
+node_modules
+client/node_modules
+client/dist
+
+.git
+.env
+data
+.superpowers
