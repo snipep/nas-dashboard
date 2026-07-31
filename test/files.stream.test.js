@@ -68,4 +68,19 @@ describe('file streaming', () => {
     const res = await agent.get('/api/files/stream').query({ path: 'CatCourse/../Vishdocs/secret.pdf' });
     expect(res.status).toBe(404);
   });
+
+  test('directory path to /stream returns 400 instead of crashing', async () => {
+    const res = await agent.get('/api/files/stream').query({ path: 'CatCourse' });
+    expect(res.status).toBe(400);
+  });
+
+  test('suffix range request serves the last N bytes', async () => {
+    const res = await agent
+      .get('/api/files/stream')
+      .query({ path: 'CatCourse/lecture.mp4' })
+      .set('Range', 'bytes=-20');
+    expect(res.status).toBe(206);
+    expect(res.headers['content-range']).toBe('bytes 80-99/100');
+    expect(res.body.toString()).toBe('0123456789'.repeat(10).slice(80, 100));
+  });
 });
