@@ -24,4 +24,33 @@ describe('initDb', () => {
     ).toThrow();
     db.close();
   });
+
+  test('folder_permissions cascade deletes when user is deleted', () => {
+    const db = initDb(':memory:');
+    const userResult = db.prepare(
+      "INSERT INTO users (username, password_hash, role) VALUES ('testuser', 'hash', 'user')"
+    ).run();
+    const userId = userResult.lastInsertRowid;
+
+    db.prepare(
+      "INSERT INTO folder_permissions (user_id, folder_path, access) VALUES (?, '/test', 'read')"
+    ).run(userId);
+
+    // Verify the permission exists before deletion
+    let count = db.prepare(
+      'SELECT COUNT(*) AS count FROM folder_permissions WHERE user_id = ?'
+    ).get(userId).count;
+    expect(count).toBe(1);
+
+    // Delete the user
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+
+    // Verify the permission is cascade-deleted
+    count = db.prepare(
+      'SELECT COUNT(*) AS count FROM folder_permissions WHERE user_id = ?'
+    ).get(userId).count;
+    expect(count).toBe(0);
+
+    db.close();
+  });
 });
