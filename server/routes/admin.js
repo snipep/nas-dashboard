@@ -1,6 +1,6 @@
 const express = require('express');
 const { requireAuth, loadUser, requireAdmin } = require('../middleware/auth');
-const { createUser, listUsers, deleteUser } = require('../models/users');
+const { createUser, listUsers, deleteUser, findById } = require('../models/users');
 const { grantPermission, listPermissions, revokePermission } = require('../lib/permissionModel');
 
 function createAdminRouter(db) {
@@ -28,7 +28,21 @@ function createAdminRouter(db) {
   });
 
   router.delete('/users/:id', (req, res) => {
-    deleteUser(db, Number(req.params.id));
+    const targetId = Number(req.params.id);
+
+    if (targetId === req.user.id) {
+      return res.status(409).json({ error: 'Cannot delete your own account' });
+    }
+
+    const targetUser = findById(db, targetId);
+    if (targetUser && targetUser.role === 'admin') {
+      const adminCount = listUsers(db).filter((u) => u.role === 'admin').length;
+      if (adminCount === 1) {
+        return res.status(409).json({ error: 'Cannot delete the last remaining admin' });
+      }
+    }
+
+    deleteUser(db, targetId);
     res.json({ ok: true });
   });
 
@@ -36,13 +50,20 @@ function createAdminRouter(db) {
     res.json(listPermissions(db, Number(req.params.id)));
   });
 
-  router.post('/users/:id/permissions', (req, res) => {
-    const { folderPath, access } = req.body || {};
-    if (!folderPath || !['read', 'write'].includes(access)) {
-      return res.status(400).json({ error: 'folderPath and a valid access level are required' });
+  router.post('/users/:id/permissions', (req, res, next) => {
+    try {
+      const { folderPath, access } = req.body || {};
+      if (!folderPath || !['read', 'write'].includes(access)) {
+        return res.status(400).json({ error: 'folderPath and a valid access level are required' });
+      }
+      const grant = grantPermission(db, { userId: Number(req.params.id), folderPath, access });
+      res.status(201).json(grant);
+    } catch (err) {
+      if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      next(err);
     }
-    const grant = grantPermission(db, { userId: Number(req.params.id), folderPath, access });
-    res.status(201).json(grant);
   });
 
   router.delete('/permissions/:id', (req, res) => {
