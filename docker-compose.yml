@@ -10,6 +10,8 @@ services:
       - SESSION_SECRET=${SESSION_SECRET}
       - ADMIN_USERNAME=${ADMIN_USERNAME}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - MAX_UPLOAD_SIZE_MB=${MAX_UPLOAD_SIZE_MB:-10240}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
     volumes:
       - /mnt/pve/NAS_Drive:/data
       - db-data:/app/data
