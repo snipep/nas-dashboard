@@ -44,6 +44,19 @@ describe('POST /api/files/upload', () => {
     expect(written).toBe('lecture notes content');
   });
 
+  test('preserves a UTF-8 filename instead of storing it as latin1 mojibake', async () => {
+    const res = await agent
+      .post('/api/files/upload')
+      .query({ path: 'CatCourse' })
+      .attach('file', Buffer.from('résumé content'), 'café-tëst.txt');
+
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('café-tëst.txt');
+    // The mojibake failure mode writes "cafÃ©-tÃ«st.txt" to disk, so assert on
+    // the real directory entry rather than trusting the response alone.
+    expect(fs.readdirSync(path.join(root, 'CatCourse'))).toContain('café-tëst.txt');
+  });
+
   test('rejects upload to a read-only folder', async () => {
     const res = await agent
       .post('/api/files/upload')

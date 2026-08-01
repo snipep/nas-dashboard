@@ -114,6 +114,11 @@ function createFilesRouter(db, config) {
 
   const upload = multer({
     limits: { fileSize: config.maxUploadSizeBytes },
+    // multer defaults to latin1 for multipart filenames, so a UTF-8 name
+    // ("café.txt") is stored byte-for-byte as mojibake ("cafÃ©.txt"). Browsers
+    // have sent these as UTF-8 for years; without this the RFC 5987 download
+    // header faithfully re-encodes the already-corrupted on-disk name.
+    defParamCharset: 'utf8',
     storage: multer.diskStorage({
       destination: (req, file, cb) => {
         try {
