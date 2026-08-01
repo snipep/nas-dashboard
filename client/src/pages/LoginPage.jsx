@@ -18,18 +18,20 @@ export default function LoginPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h1>NAS Dashboard Login</h1>
-      <label>
-        Username
-        <input value={username} onChange={(e) => setUsername(e.target.value)} />
-      </label>
-      <label>
-        Password
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      <button type="submit">Log in</button>
-      {error && <p role="alert">{error}</p>}
-    </form>
+    <div className="login-page">
+      <form className="login-card" onSubmit={handleSubmit}>
+        <h1>NAS Dashboard Login</h1>
+        <label>
+          Username
+          <input value={username} onChange={(e) => setUsername(e.target.value)} />
+        </label>
+        <label>
+          Password
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button type="submit">Log in</button>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </div>
   );
 }

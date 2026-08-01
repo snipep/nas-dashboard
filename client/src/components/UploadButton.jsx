@@ -66,7 +66,7 @@ export default function UploadButton({ path, onUploaded, onError }) {
   }
 
   return (
-    <span>
+    <span className="upload-control">
       <label>
         Upload
         <input type="file" onChange={handleChange} />

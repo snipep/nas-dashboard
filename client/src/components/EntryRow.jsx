@@ -7,25 +7,29 @@ export default function EntryRow({ entry, onOpen, onRename, onMove, onDelete }) 
   const openable = entry.type !== 'unknown';
 
   return (
-    <li>
-      {openable ? (
-        <button onClick={() => onOpen(entry)}>
-          {ICON_BY_TYPE[entry.type]} {entry.name}
+    <li className="entry-row">
+      <span className="entry-name">
+        {openable ? (
+          <button onClick={() => onOpen(entry)}>
+            {ICON_BY_TYPE[entry.type]} {entry.name}
+          </button>
+        ) : (
+          <span title="This entry could not be read">
+            {ICON_BY_TYPE.unknown} {entry.name}
+          </span>
+        )}
+      </span>
+      <span className="entry-actions">
+        <button aria-label={`Rename ${entry.name}`} onClick={() => onRename(entry)}>
+          Rename
         </button>
-      ) : (
-        <span title="This entry could not be read">
-          {ICON_BY_TYPE.unknown} {entry.name}
-        </span>
-      )}
-      <button aria-label={`Rename ${entry.name}`} onClick={() => onRename(entry)}>
-        Rename
-      </button>
-      <button aria-label={`Move ${entry.name}`} onClick={() => onMove(entry)}>
-        Move
-      </button>
-      <button aria-label={`Delete ${entry.name}`} onClick={() => onDelete(entry)}>
-        Delete
-      </button>
+        <button aria-label={`Move ${entry.name}`} onClick={() => onMove(entry)}>
+          Move
+        </button>
+        <button aria-label={`Delete ${entry.name}`} onClick={() => onDelete(entry)}>
+          Delete
+        </button>
+      </span>
     </li>
   );
 }

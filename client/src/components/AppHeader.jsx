@@ -18,12 +18,12 @@ export default function AppHeader() {
   }
 
   return (
-    <header>
+    <header className="app-header">
       <nav>
         <Link to="/">Files</Link>
         {user.role === 'admin' && <Link to="/admin">Admin</Link>}
       </nav>
-      <span>Signed in as {user.username}</span>
+      <span className="signed-in-as">Signed in as {user.username}</span>
       <button onClick={handleLogout}>Logout</button>
       {error && <p role="alert">{error}</p>}
     </header>

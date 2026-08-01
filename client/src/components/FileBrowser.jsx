@@ -111,12 +111,16 @@ export default function FileBrowser() {
   }
 
   return (
-    <div>
-      <Breadcrumbs path={path} onNavigate={setPath} />
-      <UploadButton path={path} onUploaded={() => loadEntries(path)} onError={setError} />
-      <button onClick={handleNewFolder}>New Folder</button>
+    <div className="file-browser">
+      <div className="file-browser-toolbar">
+        <Breadcrumbs path={path} onNavigate={setPath} />
+        <div className="toolbar-actions">
+          <UploadButton path={path} onUploaded={() => loadEntries(path)} onError={setError} />
+          <button onClick={handleNewFolder}>New Folder</button>
+        </div>
+      </div>
       {error && <p role="alert">{error}</p>}
-      <ul>
+      <ul className="entry-list">
         {entries.map((entry) => (
           <EntryRow
             key={entry.name}

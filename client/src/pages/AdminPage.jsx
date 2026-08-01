@@ -68,7 +68,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div>
+    <div className="admin-page">
       <h1>Admin</h1>
       {error && <p role="alert">{error}</p>}
 

@@ -32,7 +32,7 @@ function AuthedLayout({ children }) {
   return (
     <>
       <AppHeader />
-      {children}
+      <main className="app-main">{children}</main>
     </>
   );
 }
