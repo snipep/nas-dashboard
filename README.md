@@ -151,6 +151,58 @@ be no way to log in otherwise.
 Manage users and folder grants from the Admin panel (visible in the header
 for admin accounts) — no config file edits or container restarts needed.
 
+## Managing users and permissions
+
+All of this happens in the browser, from the **Admin** link in the header
+(only visible when you're logged in as an admin) — no SSH, no config files,
+no restarting the container.
+
+**Add a new user:**
+
+1. Log in as an admin and click **Admin** in the header.
+2. Under **Create user**, fill in a username and password, choose the role
+   (`user` for a regular account, `admin` for another full-access account),
+   and click **Create**.
+3. Share that username/password with the person — they can log in
+   immediately.
+
+A brand-new `user` account can log in right away but won't see anything
+until you grant it access to at least one folder (see below) — with no
+grants, the root listing is empty for that account.
+
+**Grant folder access:**
+
+1. On the same Admin page, under **Grant folder permission**, pick the user
+   from the dropdown.
+2. Type the folder path *relative to your NAS root*, exactly as it appears
+   when you browse it in the dashboard — e.g. `CatCourse` for a top-level
+   folder, or `CatCourse/DILR Lectures` for a subfolder. No leading slash.
+3. Choose the access level:
+   - **read** — browse, stream/open, and download only.
+   - **write** — everything `read` allows, plus upload, rename, move,
+     delete, and creating new subfolders.
+4. Click **Grant**.
+
+A grant on a folder automatically covers everything inside it, including
+subfolders you create later — you don't need to re-grant access every time
+new content is added under an already-granted folder. If you want a
+subfolder to have *different* access than its parent (e.g. `write` on
+`CatCourse` but only `read` on `CatCourse/Answer Keys`), grant that
+subfolder separately with its own access level — the more specific
+(deeper) grant wins.
+
+**Review or revoke a user's access:**
+
+1. On the Admin page, click **Show permissions** next to a user to list
+   their current folder grants.
+2. Click **Revoke** next to any grant to remove it immediately.
+
+**Remove a user:**
+
+Click **Delete** next to their name in the Users list. You can't delete
+your own account, or the last remaining admin account — the dashboard
+blocks both so you can't accidentally lock yourself out.
+
 ## Local development (without Docker)
 
 Backend:
