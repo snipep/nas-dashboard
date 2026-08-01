@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import AppHeader from './components/AppHeader';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
@@ -18,6 +19,17 @@ function RequireAdmin({ children }) {
   return children;
 }
 
+// Wrapping here rather than inside each page keeps the page components free of
+// router/auth context, so they stay renderable in isolation from their tests.
+function AuthedLayout({ children }) {
+  return (
+    <>
+      <AppHeader />
+      {children}
+    </>
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -26,7 +38,9 @@ function AppRoutes() {
         path="/"
         element={
           <RequireAuth>
-            <DashboardPage />
+            <AuthedLayout>
+              <DashboardPage />
+            </AuthedLayout>
           </RequireAuth>
         }
       />
@@ -34,7 +48,9 @@ function AppRoutes() {
         path="/admin"
         element={
           <RequireAdmin>
-            <AdminPage />
+            <AuthedLayout>
+              <AdminPage />
+            </AuthedLayout>
           </RequireAdmin>
         }
       />
