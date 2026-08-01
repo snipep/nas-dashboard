@@ -36,10 +36,10 @@ running safely alongside the storage's existing network-share access.
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│              Express App (Node)              │
+┌──────-───────────────────────────────────────-┐
+│              Express App (Node)               │
 │                                               │
-│  ┌───────────┐  ┌────────────┐  ┌──────────┐ │
+│  ┌──-─────────┐  ┌────────────┐  ┌──────────┐ │
 │  │ Auth       │  │ Files API  │  │ Admin    │ │
 │  │ (session,  │  │ (browse,   │  │ API      │ │
 │  │  login)    │  │  stream,   │  │ (users,  │ │
@@ -48,18 +48,18 @@ running safely alongside the storage's existing network-share access.
 │  └─────┬──────┘  └─────┬──────┘  └────┬─────┘ │
 │        │                │              │      │
 │        └───────┬────────┴──────┬───────┘      │
-│                 ▼               ▼              │
-│        Permission middleware  SQLite (users,   │
-│        (checks role + folder   sessions,       │
-│         ACL on every request)  folder ACLs)    │
-│                 │                              │
-│                 ▼                              │
-│        fs streaming layer (Range-aware)        │
-│                 │                              │
-│                 ▼                              │
-│     Configurable root dir (env: ROOT_DIR)      │
-│     e.g. bind-mounted NAS storage              │
-└─────────────────────────────────────────────┘
+│                 ▼               ▼             │
+│        Permission middleware  SQLite (users,  │
+│        (checks role + folder   sessions,      │
+│         ACL on every request)  folder ACLs)   │
+│                 │                             │
+│                 ▼                             │
+│        fs streaming layer (Range-aware)       │
+│                 │                             │
+│                 ▼                             │
+│     Configurable root dir (env: ROOT_DIR)     │
+│     e.g. bind-mounted NAS storage             │
+└────────────────────────────────────────────--─┘
        Static React build served at "/"
 ```
 
