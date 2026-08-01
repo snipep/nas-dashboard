@@ -19,6 +19,13 @@ function RequireAdmin({ children }) {
   return children;
 }
 
+function RedirectIfAuthed({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <p>Loading...</p>;
+  if (user) return <Navigate to="/" replace />;
+  return children;
+}
+
 // Wrapping here rather than inside each page keeps the page components free of
 // router/auth context, so they stay renderable in isolation from their tests.
 function AuthedLayout({ children }) {
@@ -33,7 +40,14 @@ function AuthedLayout({ children }) {
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={
+          <RedirectIfAuthed>
+            <LoginPage />
+          </RedirectIfAuthed>
+        }
+      />
       <Route
         path="/"
         element={
