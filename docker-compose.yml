@@ -13,7 +13,7 @@ services:
       - MAX_UPLOAD_SIZE_MB=${MAX_UPLOAD_SIZE_MB:-10240}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     volumes:
-      - /mnt/pve/NAS_Drive:/data
+      - ${NAS_MOUNT_PATH:-/mnt/nas}:/data 
       - db-data:/app/data
     restart: unless-stopped
 
