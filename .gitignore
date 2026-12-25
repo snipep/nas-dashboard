@@ -9,3 +9,4 @@ data/
 .env
 .claude/
 docs/
+.DS_Store

@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const helmet = require('helmet');
 const session = require('express-session');
 const pinoHttp = require('pino-http');
 const defaultLogger = require('./logger');
@@ -11,6 +12,11 @@ const { createErrorHandler } = require('./middleware/errorHandler');
 
 function createApp(config, db, logger = defaultLogger) {
   const app = express();
+  // Only trust X-Forwarded-* when told how many proxies sit in front;
+  // otherwise clients could spoof their IP and dodge the login rate limit.
+  if (config.trustProxy) {
+    app.set('trust proxy', config.trustProxy);
+  }
   app.use(
     pinoHttp({
       logger,
@@ -22,6 +28,15 @@ function createApp(config, db, logger = defaultLogger) {
       customProps: (req) => ({ userId: req.session && req.session.userId }),
     })
   );
+  app.use(
+    helmet({
+      // The app is commonly served over plain HTTP on a LAN/VPN, where
+      // upgrading asset requests to HTTPS would leave a blank page. HSTS
+      // belongs on the TLS-terminating proxy, if there is one.
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+      strictTransportSecurity: false,
+    })
+  );
   app.use(express.json());
 
   app.use(
@@ -30,7 +45,7 @@ function createApp(config, db, logger = defaultLogger) {
       secret: config.sessionSecret,
       resave: false,
       saveUninitialized: false,
-      cookie: { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 7 },
+      cookie: { httpOnly: true, sameSite: 'lax', secure: Boolean(config.cookieSecure), maxAge: 1000 * 60 * 60 * 24 * 7 },
     })
   );
 

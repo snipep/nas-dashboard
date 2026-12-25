@@ -20,6 +20,8 @@ function loadConfig() {
     sessionSecret: process.env.SESSION_SECRET,
     adminUsername: process.env.ADMIN_USERNAME || null,
     adminPassword: process.env.ADMIN_PASSWORD || null,
+    trustProxy: parseInt(process.env.TRUST_PROXY, 10) || 0,
+    cookieSecure: process.env.COOKIE_SECURE === 'true',
     dbPath: process.env.DB_PATH || path.join(__dirname, '..', 'data', 'nas-dashboard.db'),
   };
 }

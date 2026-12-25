@@ -1,16 +1,19 @@
 {
-  "name": "nas-dashboard-impl",
+  "name": "nas-dashboard",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "description": "Self-hosted NAS web dashboard: file browsing, media streaming, uploads, and per-user permissions",
+  "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "test": "jest"
   },
-  "keywords": [],
+  "keywords": [
+    "nas",
+    "self-hosted",
+    "file-manager",
+    "media-streaming",
+    "homelab"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
@@ -21,7 +24,9 @@
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^13.0.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
     "mime-types": "^3.0.2",
     "multer": "^2.2.0",
     "pino": "^10.3.1",
@@ -30,5 +35,6 @@
   "devDependencies": {
     "jest": "^30.4.2",
     "supertest": "^7.2.2"
-  }
+  },
+  "private": true
 }

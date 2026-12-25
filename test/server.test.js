@@ -17,6 +17,22 @@ describe('unknown API routes', () => {
   });
 });
 
+describe('security headers', () => {
+  test('are set without forcing HTTPS on plain-HTTP deployments', async () => {
+    const db = initDb(':memory:');
+    const app = createApp({ rootDir: '/tmp', sessionSecret: 'x', dbPath: ':memory:' }, db);
+
+    const res = await request(app).get('/api/health');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+    expect(res.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
+    expect(res.headers['strict-transport-security']).toBeUndefined();
+    expect(res.headers['x-powered-by']).toBeUndefined();
+
+    db.close();
+  });
+});
+
 describe('startServer', () => {
   test('binds to the configured host and an ephemeral port', (done) => {
     const config = { port: 0, host: '0.0.0.0', rootDir: '/tmp', sessionSecret: 'x' };

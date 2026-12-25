@@ -1,5 +1,10 @@
 # NAS Dashboard
 
+[![CI](https://github.com/snipep/nas-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/snipep/nas-dashboard/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+
 A self-hosted web dashboard for browsing, streaming, and managing files on a
 NAS, with its own authentication and per-user, per-folder permissions. It
 replaces the "connect to a network share with credentials" workflow with a
@@ -92,21 +97,16 @@ the read/write requirement for the operation → proceed or reject.
    - `SESSION_SECRET` — generate one with `openssl rand -hex 32`
    - `ADMIN_USERNAME` / `ADMIN_PASSWORD` — used to create the first admin
      account on first run only
+   - `NAS_MOUNT_PATH` — the host folder to serve. It must be readable and
+     writable by uid 1000, the container's unprivileged user.
 
-2. Point `docker-compose.yml`'s bind mount at your actual NAS storage:
-
-   ```yaml
-   volumes:
-     - /path/to/your/nas-storage:/data
-   ```
-
-3. Build and start the container:
+2. Build and start the container:
 
    ```bash
    docker compose up -d --build
    ```
 
-4. Open `http://<host>:3000` (or whatever `PORT` you configured) and log in
+3. Open `http://<host>:3000` (or whatever `PORT` you configured) and log in
    with the admin credentials from step 1.
 
 The container binds to `0.0.0.0` by default so it's reachable from other
@@ -125,12 +125,34 @@ All configuration is via environment variables (see `.env.example`):
 | `SESSION_SECRET` | **Yes** | — | Cookie-signing secret |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Yes, on first run only | — | Bootstraps the first admin account when no users exist yet |
 | `MAX_UPLOAD_SIZE_MB` | No | `10240` (10 GB) | Largest single upload accepted |
+| `NAS_MOUNT_PATH` | No | `/mnt/nas` | Docker Compose only: host folder mounted at `ROOT_DIR` |
+| `TRUST_PROXY` | No | `0` | Number of reverse proxies in front of the app |
+| `COOKIE_SECURE` | No | `false` | Set to `true` when served over HTTPS, so the session cookie is never sent over plain HTTP |
+| `DB_PATH` | No | `data/nas-dashboard.db` | SQLite database file |
 | `LOG_LEVEL` | No | `info` | Pino log level: `trace`\|`debug`\|`info`\|`warn`\|`error`\|`fatal`\|`silent` |
 
 If `ROOT_DIR` or `SESSION_SECRET` is missing, the server logs a clear error
 and exits rather than starting in a broken state. If no users exist yet and
 `ADMIN_USERNAME`/`ADMIN_PASSWORD` aren't set, it does the same — there would
 be no way to log in otherwise.
+
+### Behind an HTTPS reverse proxy
+
+Set `TRUST_PROXY=1` and `COOKIE_SECURE=true`, and make sure the proxy sends
+`X-Forwarded-For` and `X-Forwarded-Proto`. Without `TRUST_PROXY`, every visitor
+appears to come from the proxy's address and shares one login rate limit. Also
+raise the proxy's own body-size and timeout limits if you upload large files.
+
+## Backups
+
+Users, permissions and sessions live in the `db-data` Docker volume, separate
+from your files. To back it up:
+
+```bash
+docker compose stop
+docker compose cp nas-dashboard:/app/data ./nas-dashboard-backup
+docker compose start
+```
 
 ## Permissions model
 
@@ -266,7 +288,6 @@ client/
     pages/                  Login, Dashboard, Admin pages
     components/             File browser, media viewer, upload control, etc.
 test/                    Backend test suite (Jest)
-docs/                    Design spec and implementation plan for this project
 ```
 
 ## Security notes
@@ -275,6 +296,10 @@ docs/                    Design spec and implementation plan for this project
   against `ROOT_DIR` before any file operation runs, rejecting both `../`
   traversal and symlinks that would escape the configured root.
 - The container runs as an unprivileged user, not root.
+- Failed logins are limited to 20 per IP address every 15 minutes, and each
+  login gets a new session ID.
+- Standard security headers, including a Content Security Policy, are set via
+  [Helmet](https://helmetjs.github.io/).
 - Session cookies are redacted from application logs.
 - This application handles its own authentication and authorization; it
   does not provide TLS termination or network-level access control. Run it
