@@ -7,6 +7,5 @@ data/
 *.db-wal
 *.db-shm
 .env
-.claude/
 docs/
 .DS_Store
